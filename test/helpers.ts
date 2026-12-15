@@ -3,6 +3,7 @@ import { createApp } from '../src/app.ts';
 import { openDb, type DB } from '../src/db.ts';
 import { PaymentRegistry } from '../src/payments/registry.ts';
 import { testPaymentProvider } from '../src/payments/test-provider.ts';
+import type { PaymentProvider } from '../src/payments/types.ts';
 import { seedDemoShop } from '../src/seed.ts';
 
 export function demoDb(): DB {
@@ -17,13 +18,13 @@ export interface TestServer {
   close(): Promise<void>;
 }
 
-export async function startServer(db = demoDb()): Promise<TestServer> {
+export async function startServer(db = demoDb(), providers: PaymentProvider[] = [testPaymentProvider]): Promise<TestServer> {
   const app = createApp(db, {
     shopName: 'Testbutiken',
     adminPassword: 'secret',
     sessionSecret: 'test-secret',
     secureCookies: false,
-    payments: new PaymentRegistry([testPaymentProvider]),
+    payments: new PaymentRegistry(providers),
   });
   const server = app.listen(0);
   await new Promise((resolve) => server.once('listening', resolve));

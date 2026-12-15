@@ -167,7 +167,7 @@ export function adminRoutes(deps: AppDeps): express.Router {
             : ''}
         </div>
         ${order.status === 'cancelled' && order.payment_status === 'paid'
-          ? html`<p class="flash">This order was paid. Refund it in the ${order.payment_provider} payment provider.</p>`
+          ? html`<p class="flash">This order was paid. If it was charged, refund it in the ${order.payment_provider} portal.</p>`
           : ''}
         <table class="admin">
           <thead><tr><th>Item</th><th>SKU</th><th>Qty</th><th>Price</th><th>VAT</th><th>Total</th></tr></thead>
@@ -191,18 +191,39 @@ export function adminRoutes(deps: AppDeps): express.Router {
     );
   });
 
-  const orderAction = (action: (id: number) => unknown, done: string) => (req: express.Request, res: express.Response) => {
+  router.post('/orders/:id/fulfill', async (req, res) => {
     const id = toInt(req.params.id);
+    const order = getOrder(db, id);
     try {
-      action(id);
-      setFlash(deps, res, done);
+      if (!order) throw new Error('Order not found.');
+      if (order.status !== 'open' || order.payment_status !== 'paid' || order.fulfillment_status !== 'unfulfilled') {
+        throw new Error('Only open, paid and unshipped orders can be marked as shipped.');
+      }
+      // Providers that authorize at checkout (Klarna) charge the customer now.
+      await config.payments.get(order.payment_provider)?.capture?.(order, db);
+      fulfillOrder(db, id);
+      setFlash(deps, res, 'Order marked as shipped.');
     } catch (err) {
       setFlash(deps, res, (err as Error).message);
     }
     res.redirect(303, `/admin/orders/${id}`);
-  };
-  router.post('/orders/:id/fulfill', orderAction((id) => fulfillOrder(db, id), 'Order marked as shipped.'));
-  router.post('/orders/:id/cancel', orderAction((id) => cancelOrder(db, id), 'Order cancelled and items restocked.'));
+  });
+  router.post('/orders/:id/cancel', async (req, res) => {
+    const id = toInt(req.params.id);
+    const order = getOrder(db, id);
+    try {
+      if (!order) throw new Error('Order not found.');
+      if (order.status === 'open' && order.fulfillment_status === 'unfulfilled') {
+        // Release authorized payments (Klarna) so the customer is not charged.
+        await config.payments.get(order.payment_provider)?.release?.(order, db);
+      }
+      cancelOrder(db, id);
+      setFlash(deps, res, 'Order cancelled and items restocked.');
+    } catch (err) {
+      setFlash(deps, res, (err as Error).message);
+    }
+    res.redirect(303, `/admin/orders/${id}`);
+  });
 
   // Products
   router.get('/products', (req, res) => {

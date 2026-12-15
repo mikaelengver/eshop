@@ -41,6 +41,20 @@ export function discountAmountFor(subtotal: number, discount: DiscountRule | nul
 }
 
 /**
+ * Spreads a discount over line totals in proportion to their value. The rounding
+ * remainder goes to the largest line, so the allocations always sum to the discount.
+ */
+export function allocateDiscount(lineTotals: number[], discountAmount: number): number[] {
+  const subtotal = lineTotals.reduce((a, b) => a + b, 0);
+  const allocations = lineTotals.map((t) => (subtotal > 0 ? Math.floor((discountAmount * t) / subtotal) : 0));
+  const remainder = discountAmount - allocations.reduce((a, b) => a + b, 0);
+  if (remainder > 0 && lineTotals.length > 0) {
+    allocations[lineTotals.indexOf(Math.max(...lineTotals))] += remainder;
+  }
+  return allocations;
+}
+
+/**
  * Calculates order totals. Prices include VAT. The discount is spread over the lines
  * in proportion to their value so the VAT for each rate stays correct.
  */
@@ -53,13 +67,7 @@ export function calculateTotals(
   const subtotal = lineTotals.reduce((a, b) => a + b, 0);
   const discountAmount = discountAmountFor(subtotal, discount);
 
-  // Allocate the discount across lines; the rounding remainder goes to the largest line.
-  const allocations = lineTotals.map((t) => (subtotal > 0 ? Math.floor((discountAmount * t) / subtotal) : 0));
-  const remainder = discountAmount - allocations.reduce((a, b) => a + b, 0);
-  if (remainder > 0 && lineTotals.length > 0) {
-    const largest = lineTotals.indexOf(Math.max(...lineTotals));
-    allocations[largest] += remainder;
-  }
+  const allocations = allocateDiscount(lineTotals, discountAmount);
 
   const afterDiscount = subtotal - discountAmount;
   let shippingAmount = 0;

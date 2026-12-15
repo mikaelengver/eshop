@@ -65,3 +65,5 @@ th, td { text-align: left; padding: .5rem; border-bottom: 1px solid var(--line);
 .stats strong { display: block; font-size: 1.6rem; }
 .actions { margin: 1rem 0; }
 form.inline { display: inline; }
+.swish { text-align: center; margin: 0 auto; }
+.qr { display: block; margin: 1rem auto; background: #fff; }

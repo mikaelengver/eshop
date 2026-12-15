@@ -16,10 +16,12 @@ import {
   CheckoutError,
   getOrderByToken,
   getOrderItems,
+  markPaymentFailed,
   placeOrder,
   setPaymentProvider,
   type Order,
 } from '../store/orders.ts';
+import type { PaymentProvider } from '../payments/types.ts';
 import { listShippingMethods } from '../store/shipping.ts';
 import { baseUrlFor, ensureCartId, existingCartId, setFlash, takeFlash, toInt, type AppDeps } from './context.ts';
 import { html, page, type SafeHtml } from './html.ts';
@@ -334,6 +336,19 @@ export function shopRoutes(deps: AppDeps): express.Router {
     );
   };
 
+  /** Starts the payment. If the provider fails, the order stays open so the customer can retry. */
+  const redirectToPayment = async (req: express.Request, res: express.Response, provider: PaymentProvider, order: Order) => {
+    try {
+      const start = await provider.startPayment(order, { db, baseUrl: baseUrlFor(deps, req) });
+      res.redirect(303, start.url);
+    } catch (err) {
+      console.error(`Could not start ${provider.id} payment for order ${order.number}:`, err);
+      markPaymentFailed(db, order.id);
+      setFlash(deps, res, `Det gick inte att starta betalningen med ${provider.name}. Försök igen eller välj ett annat betalsätt.`);
+      res.redirect(303, `/order/${order.token}`);
+    }
+  };
+
   router.get('/checkout', (req, res) => checkoutForm(req, res, null, {}));
 
   router.post('/checkout', async (req, res) => {
@@ -370,8 +385,7 @@ export function shopRoutes(deps: AppDeps): express.Router {
       }
       throw err;
     }
-    const start = await provider.startPayment(order, { baseUrl: baseUrlFor(deps, req) });
-    res.redirect(303, start.url);
+    await redirectToPayment(req, res, provider, order);
   });
 
   router.get('/order/:token', (req, res) => {
@@ -423,8 +437,7 @@ export function shopRoutes(deps: AppDeps): express.Router {
       return;
     }
     setPaymentProvider(db, order.id, provider.id);
-    const start = await provider.startPayment({ ...order, payment_provider: provider.id }, { baseUrl: baseUrlFor(deps, req) });
-    res.redirect(303, start.url);
+    await redirectToPayment(req, res, provider, getOrderByToken(db, order.token)!);
   });
 
   return router;

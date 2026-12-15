@@ -28,6 +28,7 @@ export interface Order {
   payment_provider: string;
   payment_status: 'pending' | 'paid' | 'failed';
   payment_reference: string | null;
+  payment_session: string | null;
   fulfillment_status: 'unfulfilled' | 'fulfilled';
   status: 'open' | 'cancelled';
   created_at: string;
@@ -210,4 +211,17 @@ export function cancelOrder(db: DB, orderId: number): Order {
     db.prepare("UPDATE orders SET status = 'cancelled' WHERE id = ?").run(orderId);
     return getOrder(db, orderId)!;
   });
+}
+
+/** Remembers the provider's id for the current payment attempt (Swish instruction id, Klarna session id). */
+export function setPaymentSession(db: DB, orderId: number, session: string): void {
+  db.prepare('UPDATE orders SET payment_session = ? WHERE id = ?').run(session, orderId);
+}
+
+export function getOrderByNumber(db: DB, number: string): Order | undefined {
+  return db.prepare('SELECT * FROM orders WHERE number = ?').get(number) as Order | undefined;
+}
+
+export function setPaymentReference(db: DB, orderId: number, reference: string): void {
+  db.prepare('UPDATE orders SET payment_reference = ? WHERE id = ?').run(reference, orderId);
 }

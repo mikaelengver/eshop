@@ -3,6 +3,7 @@ import type { DB } from '../db.ts';
 import type { Order } from '../store/orders.ts';
 
 export interface PaymentContext {
+  db: DB;
   /** Public base URL of the shop, e.g. https://shop.example.com, for return and callback URLs. */
   baseUrl: string;
 }
@@ -24,4 +25,11 @@ export interface PaymentProvider {
   startPayment(order: Order, ctx: PaymentContext): Promise<PaymentStart>;
   /** Optional routes, mounted at /payments/<id>, for return URLs, callbacks and webhooks. */
   createRouter?(db: DB): Router;
+  /**
+   * Called when the merchant marks a paid order as shipped, for providers that authorize at
+   * checkout and charge on shipment (Klarna). Throw to stop the order being marked shipped.
+   */
+  capture?(order: Order, db: DB): Promise<void>;
+  /** Called when the merchant cancels an order, to release an authorized but uncaptured payment. */
+  release?(order: Order, db: DB): Promise<void>;
 }

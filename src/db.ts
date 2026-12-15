@@ -89,6 +89,7 @@ CREATE TABLE IF NOT EXISTS orders (
   payment_status TEXT NOT NULL DEFAULT 'pending'
     CHECK (payment_status IN ('pending', 'paid', 'failed')),
   payment_reference TEXT,
+  payment_session TEXT,                                  -- provider-side id of the latest payment attempt
   fulfillment_status TEXT NOT NULL DEFAULT 'unfulfilled'
     CHECK (fulfillment_status IN ('unfulfilled', 'fulfilled')),
   status TEXT NOT NULL DEFAULT 'open' CHECK (status IN ('open', 'cancelled')),

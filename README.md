@@ -11,7 +11,10 @@ A small Shopify-style e-commerce platform for the Swedish market, with a demo sh
 - **Swedish VAT:** prices include VAT (25/12/6/0%). Totals show VAT per rate, and discounts are spread across lines so the VAT stays correct.
 - **Shipping methods:** fixed price with an optional free-shipping threshold.
 - **Checkout and orders:** stock is reserved when the order is placed, prices are stored on the order, declined payments can be retried.
-- **Payments:** a pluggable `PaymentProvider` interface (`src/payments/types.ts`). A test provider simulates a redirect-based payment. Swish and Klarna will be added as providers.
+- **Payments:** a pluggable `PaymentProvider` interface (`src/payments/types.ts`) with three providers:
+  - **Swish** (Swish Commerce API v2, m-commerce): QR code on desktop, "Open Swish" on mobile. Callbacks are verified by fetching the payment from Swish over mutual TLS.
+  - **Klarna** (Klarna Payments via the Hosted Payment Page): the amount is authorized at checkout, captured when the order is marked as shipped and released if the order is cancelled.
+  - **Test payment**: a fake payment page for development and the demo.
 - **Admin** at `/admin`: dashboard, orders (mark as shipped, cancel and restock), products and discount codes.
 
 ## Getting started
@@ -40,6 +43,26 @@ Demo discount codes: `VALKOMMEN10` (10%) and `FIKA50` (50 kr off orders over 300
 | `SESSION_SECRET` | random per start | Signs the admin session cookie |
 | `SEED_DEMO` | `true` | Set to `false` to start with an empty shop |
 | `ENABLE_TEST_PAYMENTS` | off in production | Enables the fake payment provider in production |
+| `SWISH_PAYEE_ALIAS` | – | Your Swish number. Swish is enabled when this and `SWISH_CERT_PATH` are set |
+| `SWISH_CERT_PATH` | – | Swish client certificate (.p12/.pfx) |
+| `SWISH_CERT_PASSPHRASE` | – | Passphrase for the certificate |
+| `SWISH_CA_PATH` | – | Swish root CA (.pem), if your system does not trust it |
+| `SWISH_ENV` | `test` | `test` (Merchant Swish Simulator) or `production` |
+| `SWISH_CALLBACK_BASE_URL` | `BASE_URL` | https URL Swish posts callbacks to |
+| `KLARNA_USERNAME` / `KLARNA_PASSWORD` | – | Klarna API credentials. Klarna is enabled when both are set |
+| `KLARNA_ENV` | `playground` | `playground` or `production` (Europe) |
+
+### Trying Swish and Klarna in test mode
+
+**Swish:** download the Merchant Swish Simulator test certificates from Swish's developer site
+and set `SWISH_PAYEE_ALIAS` to the test number that comes with them, `SWISH_CERT_PATH` and
+`SWISH_CERT_PASSPHRASE` to the test certificate. The simulator needs an https callback URL but does
+not have to reach it, because the payment page also polls Swish; locally you can set
+`SWISH_CALLBACK_BASE_URL` to any https URL or a tunnel such as ngrok.
+
+**Klarna:** create a free playground account in the Klarna Merchant Portal, generate API
+credentials and set `KLARNA_USERNAME` and `KLARNA_PASSWORD`. Klarna's test persons and cards work
+on the hosted payment page.
 
 ## Project layout
 
@@ -60,4 +83,7 @@ test/                  node:test unit and HTTP tests
 
 Implement `PaymentProvider` and register it in `src/server.ts`. `startPayment` returns where to
 send the customer; the provider's own router (mounted at `/payments/<id>`) receives the return
-or callback and calls `markOrderPaid` or `markPaymentFailed`. See `src/payments/test-provider.ts`.
+or callback and calls `markOrderPaid` or `markPaymentFailed`. Providers that authorize first can
+implement `capture` (called when an order is marked as shipped) and `release` (called when it is
+cancelled). See `src/payments/test-provider.ts` for the smallest example, and `swish.ts` and
+`klarna.ts` for real ones. API clients are injected, so tests use in-memory fakes.
