@@ -64,7 +64,8 @@ if (payments.list().length === 0) console.warn('No payment providers are enabled
 
 const app = createApp(db, {
   shopName: env.SHOP_NAME ?? 'Fjällrost',
-  baseUrl: env.BASE_URL,
+  // Render sets RENDER_EXTERNAL_URL to the service's public https URL.
+  baseUrl: env.BASE_URL ?? env.RENDER_EXTERNAL_URL,
   adminPassword,
   sessionSecret: env.SESSION_SECRET ?? randomBytes(32).toString('hex'),
   secureCookies: production,
