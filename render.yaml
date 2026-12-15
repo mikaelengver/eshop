@@ -1,0 +1,24 @@
+# Render Blueprint for a public demo of the Fjällrost shop.
+# Deploy: https://render.com/deploy?repo=https://github.com/mikaelengver/eshop
+#
+# The free plan has no persistent disk, so the SQLite database is recreated (and the
+# demo shop seeded again) whenever the service restarts or sleeps after 15 idle minutes.
+services:
+  - type: web
+    name: fjallrost-demo
+    runtime: node
+    plan: free
+    buildCommand: npm ci --omit=dev
+    startCommand: npm start
+    healthCheckPath: /
+    envVars:
+      - key: NODE_VERSION
+        value: "22"
+      - key: NODE_ENV
+        value: production
+      - key: ENABLE_TEST_PAYMENTS
+        value: "true"
+      - key: ADMIN_PASSWORD
+        generateValue: true
+      - key: SESSION_SECRET
+        generateValue: true

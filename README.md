@@ -38,7 +38,7 @@ Demo discount codes: `VALKOMMEN10` (10%) and `FIKA50` (50 kr off orders over 300
 | `PORT` | `3000` | HTTP port |
 | `DATA_DIR` | `data` | Where the SQLite database is stored |
 | `SHOP_NAME` | `Fjällrost` | Shop name in the header |
-| `BASE_URL` | from the request | Public URL, used for payment return URLs |
+| `BASE_URL` | `RENDER_EXTERNAL_URL`, else from the request | Public URL, used for payment return URLs |
 | `ADMIN_PASSWORD` | `admin` (dev only) | Required when `NODE_ENV=production` |
 | `SESSION_SECRET` | random per start | Signs the admin session cookie |
 | `SEED_DEMO` | `true` | Set to `false` to start with an empty shop |
@@ -63,6 +63,23 @@ not have to reach it, because the payment page also polls Swish; locally you can
 **Klarna:** create a free playground account in the Klarna Merchant Portal, generate API
 credentials and set `KLARNA_USERNAME` and `KLARNA_PASSWORD`. Klarna's test persons and cards work
 on the hosted payment page.
+
+## Public demo on Render
+
+`render.yaml` is a [Render Blueprint](https://render.com/docs/infrastructure-as-code) that runs the
+demo shop on Render's free plan with the test payment provider enabled, so the whole checkout can be
+clicked through without Swish or Klarna credentials.
+
+[![Deploy to Render](https://render.com/images/deploy-to-render-button.svg)](https://render.com/deploy?repo=https://github.com/mikaelengver/eshop)
+
+1. Click the button and sign in to Render (a GitHub sign-in works, no card needed).
+2. Approve the Blueprint. Render builds the shop and gives it a `https://<name>.onrender.com` URL.
+3. The admin password is generated: find `ADMIN_PASSWORD` under the service's **Environment** tab.
+
+Good to know about the free plan: the service sleeps after 15 idle minutes and the first visit after
+that takes about a minute. It has no persistent disk, so orders and admin changes are reset to the demo
+shop on every restart or deploy. To try real Swish or Klarna test payments there, add their variables
+from the table above in the Environment tab.
 
 ## Project layout
 
